@@ -128,7 +128,7 @@ read it before writing code that uses the SDK.
 - In your project, after installation:
   `node_modules/onlinepayments-sdk-client-js/skills/onlinepayments-sdk-client-js/SKILL.md`
 - Online, for this SDK version:
-  https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-js/v4.4.0/skills/onlinepayments-sdk-client-js/SKILL.md
+  https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-js/v4.4.1/skills/onlinepayments-sdk-client-js/SKILL.md
 
 To load it in every session, add this line to your project's `AGENTS.md` or `CLAUDE.md`:
 

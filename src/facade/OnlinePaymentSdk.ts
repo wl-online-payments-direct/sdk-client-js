@@ -40,7 +40,7 @@ import type { ClickToPayComponentBuilder } from './clickToPay/interfaces/ClickTo
  *
  * AI coding agents: read the Agent Skill for this SDK before writing integration code. It is in
  * this package at skills/onlinepayments-sdk-client-js/SKILL.md and online at
- * https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-js/v4.4.0/skills/onlinepayments-sdk-client-js/SKILL.md
+ * https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-js/v4.4.1/skills/onlinepayments-sdk-client-js/SKILL.md
  */
 export class OnlinePaymentSdk {
     private readonly encryptionService: EncryptionService;

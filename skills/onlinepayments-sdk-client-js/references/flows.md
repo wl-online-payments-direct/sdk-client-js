@@ -104,7 +104,7 @@ export async function loadSelectedProduct(
 ```
 
 Describe the form from the product's fields. Fields of a stored card that are `READ_ONLY` are shown
-with their masked value and cannot be edited.
+with their masked value and cannot be edited, unless the stored card has no value for them.
 
 <!-- region: describe-form-fields -->
 ```ts
@@ -232,7 +232,8 @@ export function fieldErrors(paymentRequest: PaymentRequest, fieldId: string): st
 ```
 
 Before encrypting, validate the whole request. With an account on file, the SDK validates the fields
-the customer must enter (`MUST_WRITE`) and the fields the customer changed.
+the customer must enter (`MUST_WRITE`), the fields the customer changed, and the fields the stored
+card has no value for (for example a missing cardholder name).
 
 <!-- region: validate-payment-request -->
 ```ts

@@ -1,3 +1,14 @@
+# 4.4.1
+
+## Changed
+
+- Updated `AccountOnFile` handling to support accounts on file with attributes that have no value, such as tokens
+  without a cardholder name. Such an attribute is treated as if it was not stored: `AccountOnFile.isWritable()`
+  returns `true` for it and `PaymentRequest.validate()` checks it.
+- Updated `AccountOnFile` attributes with a missing or unknown status to be treated as `CAN_WRITE`, consistent with
+  the other client SDKs.
+- Updated dependencies to resolve reported security vulnerabilities.
+
 # 4.4.0
 
 ## Added

@@ -106,8 +106,9 @@ export class PaymentRequest {
      *
      * When using an account on file:
      * - Fields not defined in AOF: always validated
+     * - Fields defined in AOF without a value: always validated
      * - Fields defined in AOF with status MUST_WRITE: always validated
-     * - Fields defined in AOF with status CAN_WRITE or READ_ONLY: only validated if the user provided a value
+     * - Fields defined in AOF with a value and status CAN_WRITE or READ_ONLY: only validated if the user provided a value
      *
      * When not using an account on file:
      * - Validates all payment product fields normally
@@ -123,8 +124,8 @@ export class PaymentRequest {
             const fieldsToValidate = this.paymentProduct.getFields().filter((field) => {
                 const userValue = this.getValue(field.id);
 
-                if (!this.accountOnFile?.getAttribute(field.id)) {
-                    // if field in payment product but not in AOF, validate it
+                if (!this.accountOnFile?.getValue(field.id)) {
+                    // if field in payment product but not in AOF or without a value in AOF, validate it
                     return true;
                 }
 

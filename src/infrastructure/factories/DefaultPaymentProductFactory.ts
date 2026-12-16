@@ -17,6 +17,7 @@ import type { BasicPaymentProductsDto } from '../apiModels/paymentProduct/BasicP
 import {
     AccountOnFile,
     AccountOnFileAttribute,
+    AccountOnFileAttributeStatus,
     BasicPaymentProduct,
     BasicPaymentProducts,
     PaymentProduct,
@@ -96,7 +97,9 @@ export class DefaultPaymentProductFactory implements PaymentProductFactory {
             dto.id,
             dto.paymentProductId,
             Formatter.applyMask(mask, alias) ?? alias,
-            dto.attributes.map((a) => new AccountOnFileAttribute(a.key, a.value, a.status)),
+            dto.attributes.map(
+                (a) => new AccountOnFileAttribute(a.key, a.value ?? '', this.parseAttributeStatus(a.status)),
+            ),
         );
     }
 
@@ -125,5 +128,16 @@ export class DefaultPaymentProductFactory implements PaymentProductFactory {
 
     createDataRestrictions(dto: DataRestrictionsDto): DataRestrictions {
         return new DataRestrictions(dto.isRequired ?? false, new ValidationRuleFactory().createRules(dto.validators));
+    }
+
+    private parseAttributeStatus(status?: string): AccountOnFileAttributeStatus {
+        switch (status) {
+            case AccountOnFileAttributeStatus.READ_ONLY:
+                return AccountOnFileAttributeStatus.READ_ONLY;
+            case AccountOnFileAttributeStatus.MUST_WRITE:
+                return AccountOnFileAttributeStatus.MUST_WRITE;
+            default:
+                return AccountOnFileAttributeStatus.CAN_WRITE;
+        }
     }
 }

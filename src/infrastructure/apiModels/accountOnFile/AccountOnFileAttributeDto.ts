@@ -14,6 +14,6 @@ import { AccountOnFileAttributeStatus } from '../../../domain';
 
 export interface AccountOnFileAttributeDto {
     key: string;
-    value: string;
-    status: AccountOnFileAttributeStatus;
+    value?: string;
+    status?: AccountOnFileAttributeStatus | string;
 }
