@@ -45,6 +45,11 @@ during the payment process.
         - [ClickToPayPaymentResult](#clicktopaypaymentresult)
         - [ClickToPayCustomerStatus](#clicktopaycustomerstatus)
         - [ClickToPayCardSelection](#clicktopaycardselection)
+        - [GooglePayConfig](#googlepayconfig)
+        - [GooglePayPaymentResult](#googlepaypaymentresult)
+        - [GooglePayPaymentDataChange](#googlepaypaymentdatachange)
+        - [GooglePayPaymentDataUpdate](#googlepaypaymentdataupdate)
+        - [GooglePayAuthorizationResult](#googlepayauthorizationresult)
     - [Payment steps](#payment-steps)
         - [1. Initialize the JavaScript SDK for this payment](#1-initialize-the-javascript-sdk-for-this-payment)
         - [2. Retrieve the payment products](#2-retrieve-the-payment-products)
@@ -52,12 +57,25 @@ during the payment process.
         - [4. Encrypt payment information](#4-encrypt-payment-information)
         - [5. Response from the Server API call](#5-response-from-the-server-api-call)
     - [Click to Pay](#click-to-pay)
-        - [Initializing Click to Pay](#initializing-click-to-pay)
+        - [Initialising Click to Pay](#initialising-click-to-pay)
         - [Configuring Click to Pay](#configuring-click-to-pay)
         - [Listening to Click to Pay events](#listening-to-click-to-pay-events)
-        - [Using the mounted component](#using-the-mounted-component)
+        - [Using stored cards](#using-stored-cards)
         - [Using a custom pay button](#using-a-custom-pay-button)
+        - [Using manual card entry](#using-manual-card-entry)
+        - [Sending the result to your server](#sending-the-result-to-your-server)
+        - [Using the mounted component](#using-the-mounted-component)
         - [Error handling](#error-handling)
+    - [Google Pay](#google-pay)
+        - [Initialising Google Pay](#initialising-google-pay)
+        - [Configuring Google Pay](#configuring-google-pay)
+        - [Listening to Google Pay events](#listening-to-google-pay-events)
+        - [Requesting customer data](#requesting-customer-data)
+        - [Authorising the payment in the payment sheet](#authorising-the-payment-in-the-payment-sheet)
+        - [Updating the payment sheet](#updating-the-payment-sheet)
+        - [Completing the payment](#completing-the-payment)
+        - [Using the mounted Google Pay component](#using-the-mounted-google-pay-component)
+        - [Google Pay error handling](#google-pay-error-handling)
     - [Testing](#testing)
         - [Unit tests](#unit-tests)
 
@@ -128,7 +146,7 @@ read it before writing code that uses the SDK.
 - In your project, after installation:
   `node_modules/onlinepayments-sdk-client-js/skills/onlinepayments-sdk-client-js/SKILL.md`
 - Online, for this SDK version:
-  https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-js/v4.4.1/skills/onlinepayments-sdk-client-js/SKILL.md
+  https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-js/v4.5.0/skills/onlinepayments-sdk-client-js/SKILL.md
 
 To load it in every session, add this line to your project's `AGENTS.md` or `CLAUDE.md`:
 
@@ -609,7 +627,7 @@ appropriate payment product logo.
 ### ClickToPayConfig
 
 The `ClickToPayConfig` object configures how [Click to Pay](#click-to-pay) behaves for a checkout,
-and is passed to `.config()` when [initializing Click to Pay](#initializing-click-to-pay).
+and is passed to `.config()` when [initialising Click to Pay](#initialising-click-to-pay).
 
 ```typescript
 export interface ClickToPayConfig {
@@ -637,34 +655,60 @@ export interface ClickToPayConfig {
 
 ### ClickToPayPaymentResult
 
-An instance of `ClickToPayPaymentResult` is delivered both as the resolved value of
-`processManualCardEntry()` and as the payload of the `paymentSuccess` event.
+The `ClickToPayPaymentResult` interface represents the outcome of a Click to Pay session. It is returned by the
+`processManualCardEntry()` method and is also provided as the payload for the `paymentSuccess` event. It contains the
+following details:
 
 ```typescript
 export interface ClickToPayPaymentResult {
-    userAction: 'COMPLETE' | 'CANCEL' | 'ERROR'; // outcome of the checkout
-    checkoutResponseSignature: string; // signature to be verified by your server
-    cardScheme: ClickToPayCardScheme; // 'Visa' | 'Mastercard'
-    performance?: ClickToPayPerformance; // present only when `enablePerformanceMeasurement` is set
-    recognitionToken?: string; // Mastercard only; feeds a future `mastercard.recognitionToken`
+    userAction: 'COMPLETE' | 'CANCEL' | 'ERROR'; // Outcome of the Click to Pay checkout.
+    checkoutResponseSignature: string; // Signature of the checkout response. Send it to your server, which passes it as checkoutResponseSignature in paymentProduct5002SpecificInput.
+    cardScheme: 'Visa' | 'Mastercard'; // Card scheme used for the payment.
+    performance?: ClickToPayPerformance; // Present when performance measurement is enabled.
+    recognitionToken?: string; // Mastercard recognition token that can be reused for a future checkout.
 }
+```
+
+> The `paymentSuccess` event also fires when the customer cancels the checkout, so check `userAction` before you create
+> a payment. For saved cards, the result is delivered only to the `paymentSuccess` event. To create the payment, see
+> [Sending the result to your server](#sending-the-result-to-your-server).
+
+You can import this interface as a type within your TypeScript project:
+
+```typescript
+import type { ClickToPayPaymentResult } from 'onlinepayments-sdk-client-js';
+
+const handlePaymentSuccess = (result: ClickToPayPaymentResult) => {
+    // ...
+};
 ```
 
 ### ClickToPayCustomerStatus
 
-An instance of `ClickToPayCustomerStatus` is delivered as the payload of the `customerStatus` event,
-and indicates whether the current customer is recognized by Click to Pay.
+The `ClickToPayCustomerStatus` interface represents the payload of the `customerStatus` event. It indicates whether the
+current customer is recognised by Click to Pay and provides details regarding their profile status.
+`ClickToPayCustomerStatus` contains the following details:
 
 ```typescript
 export interface ClickToPayCustomerStatus {
-    isRecognized: boolean; // whether this customer has a Click to Pay profile
-    hasProfile: boolean;
-    hasCards: boolean;
-    hasProfileInSchemes: ClickToPayCardScheme[];
-    manualCardEntryMandatory?: boolean;
-    maskedEmailAddress?: string;
-    validationChannel?: 'EMAIL_ADDRESS' | 'MOBILE_PHONE_NUMBER';
+    isRecognized: boolean; // Whether the customer is recognised by Click to Pay.
+    hasProfile: boolean; // Whether the customer has a Click to Pay profile.
+    hasCards: boolean; // Whether the customer has saved cards.
+    hasProfileInSchemes: ('Visa' | 'Mastercard')[]; // Schemes in which the customer has a profile.
+    manualCardEntryMandatory?: boolean; // Whether manual card entry is required.
+    maskedEmailAddress?: string; // Masked email address associated with the customer profile.
+    validationChannel?: 'EMAIL_ADDRESS' | 'MOBILE_PHONE_NUMBER'; // Channel used for customer validation.
 }
+```
+
+You can import this interface directly in your TypeScript project:
+
+```typescript
+import type { ClickToPayCustomerStatus } from 'onlinepayments-sdk-client-js';
+
+const handleCustomerStatus = (status: ClickToPayCustomerStatus) => {
+    // ...
+};
 ```
 
 ### ClickToPayCardSelection
@@ -677,6 +721,103 @@ export interface ClickToPayCardSelection {
     cardScheme: ClickToPayCardScheme; // 'Visa' | 'Mastercard'
     maskedCard: ClickToPayMaskedCard; // masked PAN, expiry, billing address, and digital card art
 }
+```
+
+### GooglePayConfig
+
+The `GooglePayConfig` object configures how [Google Pay](#google-pay) behaves for a checkout. It is passed to
+`.config()` when [initialising Google Pay](#initialising-google-pay).
+
+```typescript
+export interface GooglePayConfig {
+    environment?: GooglePayEnvironment; // TEST (default) or PRODUCTION.
+    pspid: string; // Your PSPID on our platform.
+    merchantName: string; // Your business name.
+    googleMerchantId?: string; // Your Google merchant ID. Required for the PRODUCTION environment.
+    acquirerCountryCode?: string; // Upper-case ISO 3166-1 alpha-2 country code. Defaults to the country code of the payment context.
+    checkoutOption?: GooglePayCheckoutOption; // Text of the button in the payment sheet.
+    cspNonce?: string; // Nonce for the Google Pay script when your page uses a Content Security Policy.
+    cards?: GooglePayCardOptions; // Card types and issuer countries you accept.
+    button?: GooglePayButtonOptions; // Appearance of the Google Pay button.
+    emailRequired?: boolean; // Requests the customer's e-mail address.
+    shipping?: GooglePayShippingConfig; // Requests a shipping address and, optionally, a shipping option.
+    billingAddress?: GooglePayBillingAddressConfig; // Requests a billing address.
+    displayItems?: GooglePayDisplayItem[]; // Line items shown in the payment sheet.
+    totalLabel?: string; // Label of the total amount in the payment sheet.
+    totalStatus?: GooglePayTotalStatus; // FINAL (default) or ESTIMATED.
+    authorizePayment?: (payment: GooglePayPaymentResult) => Promise<GooglePayAuthorizationResult>; // See "Authorising the payment in the payment sheet".
+    updatePaymentData?: (change: GooglePayPaymentDataChange) => Promise<GooglePayPaymentDataUpdate>; // See "Updating the payment sheet".
+}
+```
+
+### GooglePayPaymentResult
+
+The `GooglePayPaymentResult` interface is the result of a Google Pay checkout. You receive it as the payload for the
+`paymentSuccess` event, and it is passed to `authorizePayment`. It contains the following details:
+
+```typescript
+export interface GooglePayPaymentResult {
+    encryptedPaymentData?: string; // Google Pay payment token. Send it to your server to create the payment. Not present in paymentSuccess when you use authorizePayment.
+    cardDescription?: string; // Card description provided by Google for display, for example "Visa •••• 1111".
+    total: { amount: number; currencyCode: string }; // Total amount in the smallest currency unit and its currency code.
+    email?: string; // Present when emailRequired is set.
+    shippingAddress?: GooglePayAddress; // Present when shipping is set.
+    billingAddress?: GooglePayAddress; // Present when billingAddress is set.
+    shippingOptionId?: string; // ID of the selected shipping option. Present when shipping options are set.
+}
+```
+
+> Use `cardDescription` only to display the card to your customer. Google defines its format, which may change. To
+> create the payment, see [Completing the payment](#completing-the-payment).
+
+You can import this interface as a type within your TypeScript project:
+
+```typescript
+import type { GooglePayPaymentResult } from 'onlinepayments-sdk-client-js';
+
+const handlePaymentSuccess = (result: GooglePayPaymentResult) => {
+    // ...
+};
+```
+
+### GooglePayPaymentDataChange
+
+The `GooglePayPaymentDataChange` interface describes what the customer changed in the payment sheet. It is passed to
+`updatePaymentData`. See [Updating the payment sheet](#updating-the-payment-sheet).
+
+```typescript
+export interface GooglePayPaymentDataChange {
+    callbackTrigger: GooglePayCallbackTrigger; // INITIALIZE, SHIPPING_ADDRESS, SHIPPING_OPTION or PAYMENT_METHOD.
+    shippingAddress?: GooglePayPartialAddress; // Locality, administrative area, postal code and country code of the shipping address.
+    shippingOptionId?: string; // ID of the selected shipping option.
+    card?: GooglePayCardInfo; // Network, type and partial billing address of the selected card.
+}
+```
+
+### GooglePayPaymentDataUpdate
+
+The `GooglePayPaymentDataUpdate` interface contains the changes you make to the payment sheet. Return it from
+`updatePaymentData`. Fields you do not return keep their previous values.
+
+```typescript
+export interface GooglePayPaymentDataUpdate {
+    total?: number; // New total amount in the smallest unit of the currency of the payment context.
+    totalStatus?: GooglePayTotalStatus; // FINAL or ESTIMATED.
+    displayItems?: GooglePayDisplayItem[]; // New line items.
+    shippingOptions?: GooglePayShippingOption[]; // New shipping options.
+    error?: GooglePaySheetError; // Error shown in the payment sheet.
+}
+```
+
+### GooglePayAuthorizationResult
+
+The `GooglePayAuthorizationResult` type is the result you return from `authorizePayment`. See
+[Authorising the payment in the payment sheet](#authorising-the-payment-in-the-payment-sheet).
+
+```typescript
+export type GooglePayAuthorizationResult =
+    | { success: true } // The payment is accepted and the payment sheet closes.
+    | { success: false; message: string; reason?: GooglePaySheetErrorReason }; // The message is shown in the payment sheet.
 ```
 
 ### Masking
@@ -851,20 +992,52 @@ has no part in the remainder of the payment.
 
 ## Click to Pay
 
-Click to Pay is a card-network-backed checkout experience for Mastercard and Visa. Once a customer
-has previously registered a card with Click to Pay (with any merchant, not just yours), the SDK can
-recognize them and let them pay with a saved card without re-entering card details. Offering Click
-to Pay alongside your regular card entry flow can reduce checkout friction for returning customers.
+Click to Pay is a streamlined checkout experience powered directly by card networks, such as Mastercard and Visa. If a
+customer has previously registered their card with Click to Pay - on any merchant platform - our SDK automatically
+recognises them. This allows customers to complete their purchase using saved cards without the need to re-enter
+sensitive details.
 
-Click to Pay is exposed on `OnlinePaymentsSdk` through `sdk.clickToPay(paymentContext)`, which
-returns a builder that you use to configure and mount the Click to Pay component. As with
-`getIinDetails`, the `paymentContext` for Click to Pay must include `amountOfMoney`, since the
-amount and currency of the payment are part of the checkout flow.
+Learn more about Click to Pay, its activation and its availability in our dedicated Click to Pay guide. It also contains
+a step-by-step integration guide, including the request your server sends to our platform.
 
-### Initializing Click to Pay
+Use the `sdk.clickToPay(paymentContext)` method to initiate a Click to Pay checkout. This returns a builder object you
+use to configure and mount the Click to Pay component.
 
-Calling `sdk.clickToPay(paymentContext)` returns a builder immediately, and no network requests are
-made until you call `.mount()`. The builder is configured through a chainable API:
+> As with the IIN check, `paymentContext` must be a `PaymentContextWithAmount`, as the transaction amount and currency
+> are fundamental components of the Click to Pay checkout flow.
+
+Your customers can pay in two ways:
+
+- **Stored cards** - The component recognises your customer and lets them select a saved card. See
+  [Using stored cards](#using-stored-cards).
+- **Manual card entry** - Your customer enters a card in your own card form. See
+  [Using manual card entry](#using-manual-card-entry).
+
+In both cases, you send the result to your server.
+
+This chapter takes you through the integration in the following order:
+
+- [Initialising Click to Pay](#initialising-click-to-pay) - Create the builder and add the Click to Pay component to
+  your page.
+- [Configuring Click to Pay](#configuring-click-to-pay) - Choose the card networks you want to support and configure
+  options such as locale.
+- [Listening to Click to Pay events](#listening-to-click-to-pay-events) - Listen for component events to respond to
+  what happens during checkout. The `paymentSuccess` and `paymentError` events are required to receive the payment
+  result. All other events are optional.
+- [Using stored cards](#using-stored-cards) and [Using a custom pay button](#using-a-custom-pay-button) - Allow
+  recognised customers to select a saved card and pay using either the built-in button or your own custom button.
+- [Using manual card entry](#using-manual-card-entry) - Allow customers to enter their card details using your own card
+  form.
+- [Sending the result to your server](#sending-the-result-to-your-server) - Send the payment result to your server to
+  create the payment.
+- [Using the mounted component](#using-the-mounted-component) - Explore additional component features, such as the
+  explanation dialogue and compliance links.
+- [Error handling](#error-handling) - Understand the errors that may occur during integration and what causes them.
+
+### Initialising Click to Pay
+
+Calling `sdk.clickToPay(paymentContext)` returns a builder immediately - no request is sent yet. Configure it through a
+short chain of calls, then call `.mount()` when you are ready to show the component to your customer:
 
 ```typescript
 const paymentContext: PaymentContextWithAmount = {
@@ -893,28 +1066,23 @@ sdk.clickToPay(paymentContext)
     });
 ```
 
-The `.config(config)` call sets the `ClickToPayConfig` for this checkout; see
-[Configuring Click to Pay](#configuring-click-to-pay) for the available options. The `.on(event,
-handler)` call registers a handler for one of the
-[Click to Pay events](#listening-to-click-to-pay-events); you can call `.on()` multiple times to
-register handlers for different events, though registering a handler for the same event twice
-replaces the previous one. The `.mount(containerId)` call mounts the Click to Pay component into
-the DOM element with the given id, and resolves with a `ClickToPayInstance` once mounting succeeds;
-`containerId` must refer to an element that already exists in the DOM.
+- `.config(config)` sets the options for this checkout. See [Configuring Click to Pay](#configuring-click-to-pay)
+  below.
+- `.on(event, handler)` lets you listen for a Click to Pay event. Call it more than once to listen for different
+  events - registering the same event twice replaces the earlier handler.
+- `.mount(containerId)` shows the Click to Pay component inside the DOM element with that ID, and resolves once it is
+  ready to use. That element must already exist on the page.
 
-`.config()` and `.on()` can only be called before `.mount()` has started; calling them afterwards
-throws a `ConfigurationError`. If `.mount()` rejects, the builder remains usable so you can fix the
-configuration or container and call `.mount()` again.
+> Call `.config()` and `.on()` before `.mount()` starts - calling them afterwards throws a `ConfigurationError`. If
+> `.mount()` fails, the builder stays usable, so you can fix your configuration or container and call it again.
 
 ### Configuring Click to Pay
 
-The `ClickToPayConfig` object passed to `.config()` controls how Click to Pay behaves for the
-current checkout; see [ClickToPayConfig](#clicktopayconfig) for its full shape.
+The configuration object passed to `.config()` defines the behaviour of your Click to Pay integration. Refer to
+[ClickToPayConfig](#clicktopayconfig) for the complete interface definition.
 
-Your session determines which of the two card schemes are _available_. You decide which of them you
-actually want to offer, and both schemes work the same way:
-
-**Provide a scheme's object to offer that scheme. A scheme you don't configure is not offered.**
+Your session determines which card networks are available; you decide which of those to offer. Every network works the
+same way: provide its object to offer it, and omit it to leave it out.
 
 ```typescript
 sdk.clickToPay(paymentContext).config({
@@ -924,103 +1092,63 @@ sdk.clickToPay(paymentContext).config({
 });
 ```
 
-You are never required to configure both available schemes, and leaving one out never affects the
-other. `mastercard: {}` and `visa: {}` are empty because neither needs anything from you beyond the
-intention to offer it.
+You do not need to configure every available network, and leaving one out does not affect the other. `mastercard: {}`
+and `visa: {}` can be empty when you do not need to provide any network-specific options.
 
-Two options apply beyond a single scheme:
+| Options                      | Description                                                                                                                                                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mastercard`, `visa`         | Provide the object of a network to offer it. If you configure no network at all, `.mount()` rejects with a `ConfigurationError`.                                                                                                                                                |
+| `locale`                     | Required to offer Mastercard. Initialising Mastercard without a valid locale will prevent it from showing. The property also sets the display locale for Visa. All provided locales are validated against `CLICK_TO_PAY_LOCALES`, the SDK's exported list of supported locales. |
+| `visa.authenticationOptions` | Optional. Provide this object to set specific 3DS preferences. If omitted, Visa will apply its own risk-based 3DS defaults.                                                                                                                                                     |
+| `email`                      | Optional. The customer's e-mail address, so that your customer does not have to enter it again.                                                                                                                                                                                 |
+| `sandbox`                    | Set to `true` to use the Click to Pay test environment.                                                                                                                                                                                                                         |
+| `hidePayButton`              | Set to `true` to hide the built-in pay button. See [Using a custom pay button](#using-a-custom-pay-button).                                                                                                                                                                     |
 
-- `locale` is required for Mastercard, which cannot be initialized without it, and is used as the
-  display locale by Visa. If you configure Mastercard without a `locale`, Mastercard is not offered.
-  Any `locale` you do provide is validated against `CLICK_TO_PAY_LOCALES`, the SDK's exported list of
-  supported locales; an unsupported value rejects with a `ConfigurationError`.
-- `visa.authenticationOptions` is optional within `visa`. Provide it to state your 3DS preferences;
-  omit it and Visa applies its own risk-based 3DS.
-
-**Configuring no scheme at all** while your session has schemes available is treated as a mistake
-rather than a choice, and rejects with a `ConfigurationError`: an empty Click to Pay component
-cannot take a payment, so this is reported rather than mounted.
-
-See [Error handling](#error-handling) for the full list of causes.
+> Omitting a network is a standard practice and will not trigger errors. The `.mount()` method only throws a
+> `ConfigurationError` if the configuration cannot produce a valid checkout (for example, if no eligible networks are
+> provided). See [Error handling](#error-handling) below for the full list of causes.
 
 ### Listening to Click to Pay events
 
-You can register handlers for the following events using `.on(event, handler)`:
+You can register handlers for the following events with `.on(event, handler)`:
 
-- The `customerStatus` event is called with a `ClickToPayCustomerStatus` once the SDK has determined
-  whether the current customer is recognized and, if so, what they have on file. See
-  [ClickToPayCustomerStatus](#clicktopaycustomerstatus).
-- The `cardSelection` event is called with a `ClickToPayCardSelection` when the customer selects one
-  of their saved cards. See [ClickToPayCardSelection](#clicktopaycardselection).
-- The `paymentSuccess` event is called with a `ClickToPayPaymentResult` when a payment completes,
-  whether the customer approved or cancelled it. See
-  [ClickToPayPaymentResult](#clicktopaypaymentresult).
-- The `paymentError` event is called with an `SdkError` whenever something goes wrong during
-  checkout. See [Error handling](#error-handling).
-- The `unbindCustomer` event is called when the customer's device or profile is unbound from Click
-  to Pay recognition, for example after they choose to sign out.
-- The `generalEvents` event is called with informational strings about the customer's navigation
-  through the checkout dialog, for example when they close it without completing a payment.
+| Events           | Description                                                                                                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `customerStatus` | Fires once the SDK determines whether the current customer is recognised by Click to Pay and, if so, what they have on file. Its payload is a [ClickToPayCustomerStatus](#clicktopaycustomerstatus). |
+| `cardSelection`  | Fires when the customer picks one of their saved cards. Its payload is a [ClickToPayCardSelection](#clicktopaycardselection).                                                                        |
+| `paymentSuccess` | Fires when a payment completes, whether the customer approved or cancelled it. Its payload is a [ClickToPayPaymentResult](#clicktopaypaymentresult).                                                 |
+| `paymentError`   | Fires whenever something goes wrong during checkout. Its payload is an `SdkError`. See [Error handling](#error-handling).                                                                            |
+| `unbindCustomer` | Fires when the customer's device or profile is unbound from Click to Pay recognition (e.g., after they sign out).                                                                                    |
+| `generalEvents`  | Fires with informational text about the customer's navigation through the checkout dialog (e.g., when they close it without completing a payment).                                                   |
+
+### Using stored cards
+
+When the customer is recognised, the component shows their saved cards and its own pay button. With the
+`customerStatus` and `cardSelection` events, you can react to what your customer sees:
 
 ```typescript
 sdk.clickToPay(paymentContext)
     .config({ locale: 'en_US', mastercard: {}, visa: {} })
     .on('customerStatus', (status) => {
-        // status.isRecognized indicates whether this customer has a Click to Pay profile
+        if (status.manualCardEntryMandatory) {
+            // show your manual card entry form
+        }
     })
-    .on('paymentError', (error) => {
-        console.error(error);
+    .on('cardSelection', ({ cardScheme, maskedCard }) => {
+        // for example, show the masked card number next to your order summary
+    })
+    .on('paymentSuccess', (result) => {
+        // see "Sending the result to your server"
     })
     .mount('click-to-pay-container');
 ```
 
-### Using the mounted component
-
-Once `.mount()` resolves, the returned `ClickToPayInstance` exposes methods for interacting with the
-mounted component:
-
-```typescript
-clickToPayInstance
-    .processManualCardEntry({
-        cardNumber: '4111111111111111',
-        expiryDate: '1230', // MMYY or MMYYYY; non-digit characters are stripped automatically
-        securityCode: '123',
-    })
-    .then((result) => {
-        // result is a `ClickToPayPaymentResult`, with `userAction` set to
-        // 'COMPLETE', 'CANCEL', or 'ERROR'
-    })
-    .catch((error) => {
-        // handle error state
-    });
-```
-
-The `processManualCardEntry(card, options)` method lets a customer enter a new card manually, and
-resolves with a `ClickToPayPaymentResult`. The optional `options` argument lets you prefill
-`profileDetails` for the customer, provide `complianceResourceURLs` required by certain schemes, set
-`skipVerificationNextTime` to skip re-verification on a future payment, and pass an `iframeRef` when
-embedding the entry form in an iframe.
-
-The `processSavedCard()` method triggers checkout with the customer's currently selected saved card,
-equivalent to clicking the built-in pay button. See
-[Using a custom pay button](#using-a-custom-pay-button).
-
-The `displayClickToPayExplanationModal()` method shows the standard Click to Pay explanation dialog,
-useful behind an info icon next to the component.
-
-The `getComplianceResourceURLsForVisa(country)` and `getComplianceResourceURLsForMastercard()`
-methods return the terms-and-conditions and privacy-policy URLs required by those schemes'
-compliance rules; `country` is an ISO 3166-1 alpha-2 country code.
-
-The `unmount()` method removes the component and can only be called once. Calling it again throws a
-`ConfigurationError`. Calling any other instance method after `unmount()` also rejects with a
-`ConfigurationError`; call `sdk.clickToPay(paymentContext)` again to start a new checkout.
+When the customer clicks the pay button, the checkout runs, and the result arrives in the `paymentSuccess` event.
 
 ### Using a custom pay button
 
-By default, Click to Pay renders its own pay button. If you'd rather trigger checkout from a button
-in your own checkout UI, set `hidePayButton: true` in the configuration and call
-`processSavedCard()` yourself:
+By default, the Click to Pay component renders its own pay button. To trigger the checkout process from your own UI, set
+`hidePayButton: true` in your configuration and invoke `processSavedCard()` manually:
 
 ```typescript
 sdk.clickToPay(paymentContext)
@@ -1034,29 +1162,472 @@ sdk.clickToPay(paymentContext)
     .catch(console.error);
 ```
 
-Calling `processSavedCard()` without `hidePayButton: true` configured rejects with a
-`ClickToPayError`, since the built-in pay button is still expected to trigger checkout in that case.
+If you call `processSavedCard()` without having configured `hidePayButton: true`, the SDK will throw a
+`ClickToPayError`, as the built-in button remains the designated trigger for checkout.
+
+> `processSavedCard()` does not return the result. Read it in the `paymentSuccess` event.
+
+### Using manual card entry
+
+To let customers pay with a card that is not saved, build your own card form and pass the card to
+`processManualCardEntry()` on the mounted instance:
+
+```typescript
+clickToPayInstance
+    .processManualCardEntry({
+        cardNumber: '4111111111111111',
+        expiryDate: '1230', // MMYY or MMYYYY; non-digit characters are stripped automatically
+        securityCode: '123',
+    })
+    .then((result) => {
+        // result is a `ClickToPayPaymentResult`. It is also delivered to the `paymentSuccess` event
+    })
+    .catch((error) => {
+        // handle error state
+    });
+```
+
+If the card number, expiry date or security code is invalid, the call is rejected with an `InvalidArgumentError`.
+
+`processManualCardEntry(card, options)` accepts the following optional `options`:
+
+| Options                    | Description                                                                                                                                                                                                 |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profileDetails`           | Prefills the customer's profile details.                                                                                                                                                                    |
+| `complianceResourceURLs`   | Contains the terms and conditions and privacy policy URLs that certain card networks require. Retrieve them with `getComplianceResourceURLsForVisa(country)` or `getComplianceResourceURLsForMastercard()`. |
+| `skipVerificationNextTime` | Lets the customer skip verification on a future payment.                                                                                                                                                    |
+| `iframeRef`                | The iframe to use when you embed the card form in an iframe.                                                                                                                                                |
+
+### Sending the result to your server
+
+Both ways to pay produce a [ClickToPayPaymentResult](#clicktopaypaymentresult). To create the payment, send two of its
+values to your server:
+
+1. Check `result.userAction` and continue only if it is `'COMPLETE'`. Mind that the `paymentSuccess` event also fires
+   when the customer cancels.
+2. Send `result.checkoutResponseSignature` and `result.cardScheme` to your server.
+3. From your server, make a Create Payment request with `paymentProductId` `5002` and the
+   `paymentProduct5002SpecificInput` object:
+    - `checkoutResponseSignature` is `result.checkoutResponseSignature`.
+    - `creditCardBrand` is `VISA` for `'Visa'` and `MASTERCARD` for `'Mastercard'`.
+
+```typescript
+const BRANDS = { Visa: 'VISA', Mastercard: 'MASTERCARD' } as const;
+
+const onPaymentSuccess = async (result: ClickToPayPaymentResult) => {
+    if (result.userAction !== 'COMPLETE') {
+        return;
+    }
+
+    await fetch('/your-server/create-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            creditCardBrand: BRANDS[result.cardScheme],
+            checkoutResponseSignature: result.checkoutResponseSignature,
+        }),
+    });
+};
+```
+
+Find the request your server sends to our platform in the Server-to-server chapter of our Click to Pay guide.
+
+### Using the mounted component
+
+Once `.mount()` resolves, it provides a `ClickToPayInstance` object. You can use this instance to programmatically
+interact with the component. Besides `processManualCardEntry()` and `processSavedCard()`, which are described above, it
+offers the following methods:
+
+| Methods                                     | Description                                                                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `displayClickToPayExplanationModal()`       | Displays the standard Click to Pay explanation dialogue (e.g., triggered by an "info" icon).                           |
+| `getComplianceResourceURLsForVisa(country)` | Returns the required Terms & Conditions and Privacy Policy URLs for Visa. Requires an ISO 3166-1 alpha-2 country code. |
+| `getComplianceResourceURLsForMastercard()`  | Returns the required Terms & Conditions and Privacy Policy URLs for Mastercard.                                        |
+| `unmount()`                                 | Removes the component from the DOM.                                                                                    |
+
+> The `unmount()` method can only be called once. Subsequent calls or calling any instance method after the unmount will
+> trigger a `ConfigurationError`. To restart the flow, initialise a new checkout via `sdk.clickToPay(paymentContext)`.
 
 ### Error handling
 
-Errors raised by Click to Pay are always instances of `SdkError`:
+All errors raised by the Click to Pay component are instances of `SdkError`. These are categorised as follows:
 
-- A `ConfigurationError` indicates that the component was misconfigured or misused: none of the
-  schemes available for your session were configured, an unsupported `locale` was provided, the
-  `paymentContext` has an invalid amount or currency code, Click to Pay isn't enabled for the current
-  session, the component failed to load, you tried to mount into a container that already has a
-  mounted component,
-  or you called a builder/instance method at a point in the lifecycle where it isn't allowed (for
-  example after `.mount()` or `unmount()`). Note that leaving out an individual scheme is not an
-  error: that scheme is simply not offered. See
-  [Configuring Click to Pay](#configuring-click-to-pay).
-- An `InvalidArgumentError` indicates that invalid input was provided: an invalid card number,
-  expiry date, or security code, or a `containerId` that doesn't match an element in the DOM.
-- A `ClickToPayError` indicates any other failure during checkout, for example a declined payment or
-  an unsupported country passed to a compliance-URL method.
+- `ConfigurationError`: Indicates that the component is misconfigured or being used improperly. Common causes include:
+    - No networks were configured for the session.
+    - An unsupported locale was provided.
+    - The `paymentContext` contains an invalid amount or currency code.
+    - Click to Pay is not enabled for the current session.
+    - The component failed to load.
+    - Attempting to mount into a container that already hosts a component.
+    - Calling a method during an invalid lifecycle stage (e.g., calling an instance method after `unmount()`).
+- `InvalidArgumentError`: Indicates invalid input was provided to a method. This includes malformed card data (number,
+  expiry, or security code) or providing a `containerId` that does not exist in the DOM.
+- `ClickToPayError`: Covers general runtime failures during the checkout process, such as a declined payment or
+  requesting compliance URLs for an unsupported country.
 
-Errors that occur while mounting are both delivered as a rejection of the `.mount()` promise, and
-(if you registered one) passed to your `paymentError` handler.
+> Omitting a specific network from your configuration is not an error.
+
+Errors that occur while mounting are delivered both as a failed `.mount()` call and, if you registered one, to your
+`paymentError` handler.
+
+## Google Pay
+
+Google Pay lets your customers pay with a card saved in their Google account. Customers without a saved card can add
+one in the Google Pay payment sheet. Our SDK shows the Google Pay button on your page and opens the Google Pay payment
+sheet when your customer clicks it. When the customer confirms the payment, you receive the Google Pay payment token you
+use to create the payment.
+
+Learn more about Google Pay, its activation and its availability in our dedicated Google Pay guide.
+
+Use the `sdk.googlePay(paymentContext)` method to initiate a Google Pay checkout. Doing so returns a builder object you
+use to configure and mount the Google Pay component.
+
+> `paymentContext` must be a `PaymentContextWithAmount`, as the transaction amount and currency are shown in the
+> Google Pay payment sheet.
+
+This chapter guides you through the following parts of the Google Pay integration:
+
+- [Initialising Google Pay](#initialising-google-pay) - Create the builder and add the Google Pay button to your page.
+- [Configuring Google Pay](#configuring-google-pay) - Set your merchant details and configure options such as
+  environment and button.
+- [Listening to Google Pay events](#listening-to-google-pay-events) - Listen for component events to receive the
+  payment result.
+- [Completing the payment](#completing-the-payment) - Send the payment token to your server to create the payment.
+- [Using the mounted component](#using-the-mounted-google-pay-component) - Remove the component from your page.
+- [Error handling](#google-pay-error-handling) - Learn about errors that may occur during integration and their causes.
+
+Optionally, you can also:
+
+- [Requesting customer data](#requesting-customer-data) - Request the customer's e-mail address, shipping address and
+  billing address.
+- [Authorising the payment in the payment sheet](#authorising-the-payment-in-the-payment-sheet) - Accept or reject the
+  payment before the payment sheet closes.
+- [Updating the payment sheet](#updating-the-payment-sheet) - Update the price and the shipping options when your
+  customer changes the shipping address, the shipping option or the card.
+
+### Initialising Google Pay
+
+To initialise the Google Pay component, call `sdk.googlePay(paymentContext)`. Doing that returns a builder you use to
+configure the component and subscribe to its events. When the configuration is complete, call `.mount()` to render the
+component:
+
+```typescript
+const paymentContext: PaymentContextWithAmount = {
+    countryCode: 'NL',
+    amountOfMoney: {
+        amount: 1000,
+        currencyCode: 'EUR',
+    },
+    isRecurring: false,
+};
+
+sdk.googlePay(paymentContext)
+    .config({ pspid: 'YourPSPID', merchantName: 'Your Shop' })
+    .on('paymentSuccess', (result) => {
+        // result is an instance of `GooglePayPaymentResult`
+    })
+    .on('paymentCancel', () => {
+        // the customer closed the payment sheet
+    })
+    .on('paymentError', (error) => {
+        // handle an error during the payment
+    })
+    .mount('google-pay-container')
+    .then((googlePayInstance) => {
+        // googlePayInstance is ready to use
+    })
+    .catch((error) => {
+        // the Google Pay button could not be shown
+    });
+```
+
+- You must call `.config(config)` before mounting. It sets the options for the Google Pay component. If it is missing,
+  `.mount()` throws a `ConfigurationError`. See [Configuring Google Pay](#configuring-google-pay) below.
+- `.on(event, handler)` lets you listen for a Google Pay event. Call it more than once to listen for different events -
+  registering for the same event twice replaces the earlier handler.
+- `.mount(containerId)` checks that Google Pay is available for your customer and shows the Google Pay button inside
+  the DOM element with that ID. It resolves once the button is shown. That element must already exist on the page. If
+  Google Pay is not available, `.mount()` throws a `GooglePayError`, and nothing is displayed.
+
+> Call `.config()` and `.on()` before `.mount()` starts - calling them afterwards throws a `ConfigurationError`. If
+> `.mount()` fails, the builder stays usable, so you can fix your configuration or container and call it again.
+
+### Configuring Google Pay
+
+The configuration object passed to `.config()` defines the behaviour of your Google Pay integration. Refer to
+[GooglePayConfig](#googlepayconfig) for the complete interface definition.
+
+`pspid` is your PSPID on our platform. `googleMerchantId` is the merchant ID you receive from Google in the Google
+Pay & Wallet Console. It is required for the `PRODUCTION` environment:
+
+```typescript
+sdk.googlePay(paymentContext).config({
+    environment: GooglePayEnvironment.PRODUCTION,
+    pspid: 'YourPSPID',
+    merchantName: 'Your Shop',
+    googleMerchantId: 'YourGoogleMerchantId',
+});
+```
+
+| Options                                                              | Description                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pspid`                                                              | Required. Your PSPID on our platform.                                                                                                                                                                                                 |
+| `merchantName`                                                       | Required. Your business name.                                                                                                                                                                                                         |
+| `environment`                                                        | `GooglePayEnvironment.TEST` or `GooglePayEnvironment.PRODUCTION`. Defaults to `TEST`.                                                                                                                                                 |
+| `googleMerchantId`                                                   | Your Google merchant ID. Required for the `PRODUCTION` environment.                                                                                                                                                                   |
+| `acquirerCountryCode`                                                | Optional. The country code sent to Google instead of the payment context country code. Must be an upper-case ISO 3166-1 alpha-2 code, for example `BE`.                                                                               |
+| `checkoutOption`                                                     | Optional. Sets the text of the button in the payment sheet: `GooglePayCheckoutOption.DEFAULT`, `COMPLETE_IMMEDIATE_PURCHASE` or `CONTINUE_TO_REVIEW`. `COMPLETE_IMMEDIATE_PURCHASE` cannot be used with the `ESTIMATED` total status. |
+| `cspNonce`                                                           | Optional. The nonce of your Content Security Policy. The SDK adds it to the Google Pay script it loads.                                                                                                                               |
+| `cards.allowsCredit`, `cards.allowsPrepaid`                          | Optional. Set to `false` to decline credit or prepaid cards. Both are accepted by default.                                                                                                                                            |
+| `cards.allowedIssuerCountryCodes`, `cards.blockedIssuerCountryCodes` | Optional. Upper-case ISO 3166-1 alpha-2 codes of the card issuer countries you accept or decline. You can set only one of the two lists.                                                                                              |
+| `button.type`                                                        | Optional. The text of the Google Pay button, for example `GooglePayButtonType.BUY` (default), `CHECKOUT`, `PAY` or `PLAIN`.                                                                                                           |
+| `button.color`                                                       | Optional. `GooglePayButtonColor.DEFAULT` (default, selected by Google), `BLACK` or `WHITE`.                                                                                                                                           |
+| `button.borderType`                                                  | Optional. `GooglePayButtonBorderType.DEFAULT_BORDER` (default, thin border) or `NO_BORDER`.                                                                                                                                           |
+| `button.sizeMode`                                                    | Optional. `GooglePayButtonSizeMode.STATIC` (default) or `FILL` to fill the container.                                                                                                                                                 |
+| `button.locale`                                                      | Optional. The button's language. Defaults to the language of the browser or operating system. All provided locales are validated against `GOOGLE_PAY_BUTTON_LOCALES`, the SDK's exported list of supported locales.                   |
+| `button.radius`                                                      | Optional. The corner radius of the button in pixels.                                                                                                                                                                                  |
+| `emailRequired`, `shipping`, `billingAddress`                        | Optional. See [Requesting customer data](#requesting-customer-data).                                                                                                                                                                  |
+| `authorizePayment`, `displayItems`, `totalLabel`, `totalStatus`      | Optional. See [Authorising the payment in the payment sheet](#authorising-the-payment-in-the-payment-sheet).                                                                                                                          |
+| `updatePaymentData`                                                  | Optional. See [Updating the payment sheet](#updating-the-payment-sheet).                                                                                                                                                              |
+
+> The `.mount()` method checks the configuration before it loads Google Pay and throws a `ConfigurationError` if
+> the configuration is not valid. See [Error handling](#google-pay-error-handling) below for the common causes.
+
+### Listening to Google Pay events
+
+Register handlers with `.on(event, handler)` to track the status of the payment and receive the payment token you need
+to complete it. The following events are available:
+
+| Events           | Description                                                                                                                                                                                                                                                                         |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paymentSuccess` | Fires when the customer confirms the payment and the payment sheet closes. The payload is a [GooglePayPaymentResult](#googlepaypaymentresult), which contains the payment token you need to complete the payment. If you use `authorizePayment`, the token is passed there instead. |
+| `paymentCancel`  | Fires when the customer closes the payment sheet without paying.                                                                                                                                                                                                                    |
+| `paymentError`   | Fires when something goes wrong during the payment. Its payload is an `SdkError`. Errors while mounting are not sent here. See [Error handling](#google-pay-error-handling).                                                                                                        |
+
+### Completing the payment
+
+The `paymentSuccess` event delivers a [GooglePayPaymentResult](#googlepaypaymentresult). Send its
+`encryptedPaymentData` to your server to create the payment. If you use `authorizePayment`, take `encryptedPaymentData`
+from the result passed to `authorizePayment`. You can send it in one of two ways:
+
+1. Send `encryptedPaymentData` to your server as it is. Make a Create Payment request from your server with the
+   `paymentProductId` `320` and the `mobilePaymentMethodSpecificInput` object, where `encryptedPaymentData` is
+   the payment token.
+2. Encrypt it with the SDK, the same way as card data in [Encrypt payment information](#4-encrypt-payment-information),
+   and send the `encryptedCustomerInput` to your server. Make a Create Payment request from your server with the
+   `encryptedCustomerInput` and the `mobilePaymentMethodSpecificInput` object, where `paymentProductId` is `320`.
+
+```typescript
+const createPayment = async (encryptedPaymentData: string) => {
+    const paymentProduct = await sdk.getPaymentProduct(320, paymentContext);
+    const paymentRequest = new PaymentRequest(paymentProduct);
+
+    paymentRequest.setValue('encryptedPaymentData', encryptedPaymentData);
+
+    const encryptedRequest = await sdk.encryptPaymentRequest(paymentRequest);
+
+    await fetch('/your-server/create-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ encryptedCustomerInput: encryptedRequest.encryptedCustomerInput }),
+    });
+};
+```
+
+Find the request your server sends to our platform in the Server-to-server chapter of our Google Pay guide.
+
+### Requesting customer data
+
+If your checkout needs customer details, you can request them through Google Pay instead of collecting them in a
+separate form. The customer confirms the requested details in the payment sheet, and you receive them in the
+[GooglePayPaymentResult](#googlepaypaymentresult):
+
+```typescript
+sdk.googlePay(paymentContext)
+    .config({
+        pspid: 'YourPSPID',
+        merchantName: 'Your Shop',
+        emailRequired: true,
+        shipping: { allowedCountryCodes: ['BE', 'NL'], phoneNumberRequired: true },
+        billingAddress: { format: GooglePayAddressFormat.FULL, phoneNumberRequired: true },
+    })
+    .on('paymentSuccess', (result) => {
+        // result.email, result.shippingAddress and result.billingAddress
+    })
+    .mount('google-pay-container');
+```
+
+| Options                              | Description                                                                                                                                                          |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `emailRequired`                      | Set to `true` to receive the customer's e-mail address in `email`.                                                                                                   |
+| `shipping`                           | Provide this object to receive a shipping address in `shippingAddress`.                                                                                              |
+| `shipping.allowedCountryCodes`       | Upper-case ISO 3166-1 alpha-2 codes of the countries you ship to. The customer can only select an address in these countries. If omitted, all countries are allowed. |
+| `shipping.phoneNumberRequired`       | Set to `true` to receive a phone number with the shipping address.                                                                                                   |
+| `billingAddress`                     | Provide this object to receive a billing address in `billingAddress`.                                                                                                |
+| `billingAddress.format`              | `GooglePayAddressFormat.MIN` (default) for the name, country code and postal code, or `FULL` for the full address.                                                   |
+| `billingAddress.phoneNumberRequired` | Set to `true` to receive a phone number with the billing address.                                                                                                    |
+
+### Authorising the payment in the payment sheet
+
+By default, the payment sheet closes as soon as the customer confirms the payment. If you need to run your own checks
+before accepting the payment, provide `authorizePayment`. The SDK calls it when the customer confirms the payment and
+keeps the sheet open until you accept or reject it. It receives a [GooglePayPaymentResult](#googlepaypaymentresult)
+with the payment token. The `paymentSuccess` event then delivers the same result without `encryptedPaymentData`:
+
+```typescript
+sdk.googlePay(paymentContext)
+    .config({
+        pspid: 'YourPSPID',
+        merchantName: 'Your Shop',
+        displayItems: [{ label: 'Subtotal', type: GooglePayDisplayItemType.SUBTOTAL, amount: 1000 }],
+        totalLabel: 'Total',
+        authorizePayment: async (payment) => {
+            // check the order, for example on your server
+            return { success: true };
+        },
+    })
+    .mount('google-pay-container');
+```
+
+- Return `{ success: true }` to accept the payment. The payment sheet closes and the `paymentSuccess` event fires.
+- Return `{ success: false, message }` to reject the payment. The payment sheet stays open and shows your message, so
+  your customer can change their details and confirm again. Optionally, set `reason` to a
+  `GooglePaySheetErrorReason`, for example `PAYMENT_DATA_INVALID`.
+- Respond within 30 seconds. If `authorizePayment` throws an error or returns an invalid result, the payment sheet shows
+  the message "The payment could not be completed. Please try again." The error is not delivered to the `paymentError`
+  event. It is logged to the console and rethrown asynchronously so it reaches your global error handler.
+
+When you use `authorizePayment`, you must also set `displayItems` and `totalLabel`. They define the line items and the
+label of the total amount in the payment sheet:
+
+| Options        | Description                                                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `displayItems` | Line items shown in the payment sheet. Each item has a `label`, a `type` (`GooglePayDisplayItemType`) and an `amount` in the smallest unit of the currency of the payment context. Only `DISCOUNT` items can have a negative amount. |
+| `totalLabel`   | Label of the total amount. Required when `displayItems` are set.                                                                                                                                                                     |
+| `totalStatus`  | `GooglePayTotalStatus.FINAL` (default) or `ESTIMATED`.                                                                                                                                                                               |
+
+### Updating the payment sheet
+
+To update the price and the shipping options while the customer is in the payment sheet, provide `updatePaymentData`.
+The SDK calls it when the payment sheet opens and whenever the customer changes the shipping address, the shipping
+option or the card. It receives a
+[GooglePayPaymentDataChange](#googlepaypaymentdatachange) and returns a
+[GooglePayPaymentDataUpdate](#googlepaypaymentdataupdate):
+
+```typescript
+const SHIPPING_COSTS: Record<string, number> = { standard: 500, express: 1000 };
+
+sdk.googlePay(paymentContext)
+    .config({
+        pspid: 'YourPSPID',
+        merchantName: 'Your Shop',
+        shipping: {
+            options: [
+                { id: 'standard', label: 'Standard', description: 'Delivery in 3-5 business days' },
+                { id: 'express', label: 'Express', description: 'Delivery in 1-2 business days' },
+            ],
+            defaultSelectedOptionId: 'standard',
+        },
+        displayItems: [{ label: 'Subtotal', type: GooglePayDisplayItemType.SUBTOTAL, amount: 1000 }],
+        totalLabel: 'Total',
+        authorizePayment: async () => ({ success: true }),
+        updatePaymentData: async (change) => {
+            const shippingCost = SHIPPING_COSTS[change.shippingOptionId ?? 'standard'];
+
+            return {
+                total: 1000 + shippingCost,
+                displayItems: [
+                    { label: 'Subtotal', type: GooglePayDisplayItemType.SUBTOTAL, amount: 1000 },
+                    { label: 'Shipping', type: GooglePayDisplayItemType.SHIPPING_OPTION, amount: shippingCost },
+                ],
+            };
+        },
+    })
+    .mount('google-pay-container');
+```
+
+To offer shipping options, set them in `shipping`:
+
+| Options                            | Description                                                                                                                |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `shipping.options`                 | The shipping options the customer can select. Each option has a unique `id`, a `label` and an optional `description`.      |
+| `shipping.defaultSelectedOptionId` | Optional. The `id` of the shipping option selected when the payment sheet opens. Must match one of the `shipping.options`. |
+
+The `callbackTrigger` of the change tells you what happened:
+
+| Triggers           | Description                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `INITIALIZE`       | The payment sheet opened.                                                                                                                        |
+| `SHIPPING_ADDRESS` | The customer selected another shipping address. `shippingAddress` contains only the locality, administrative area, postal code and country code. |
+| `SHIPPING_OPTION`  | The customer selected another shipping option. `shippingOptionId` contains its ID.                                                               |
+| `PAYMENT_METHOD`   | The customer selected another card. `card` contains its network, type and partial billing address.                                               |
+
+When you request a shipping address, each change also contains the current shipping address and the selected
+shipping option (when shipping options are included). In your update, return only what changes:
+
+| Fields            | Description                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `total`           | The new total amount in the smallest currency unit. The currency cannot change.                                                                   |
+| `totalStatus`     | `GooglePayTotalStatus.FINAL` or `ESTIMATED`.                                                                                                      |
+| `displayItems`    | The new line items.                                                                                                                               |
+| `shippingOptions` | The new list of shipping options.                                                                                                                 |
+| `error`           | An error shown in the payment sheet, with a `reason` (`GooglePaySheetErrorReason`, for example `SHIPPING_ADDRESS_UNSERVICEABLE`) and a `message`. |
+
+The following rules apply:
+
+- `updatePaymentData` requires `shipping`, or `authorizePayment` together with `billingAddress`. With `shipping`, it
+  also requires `authorizePayment`, `displayItems` and `totalLabel`.
+- `shipping.options` requires `updatePaymentData`, so that you can return the price of the selected option.
+- The `PAYMENT_METHOD` trigger is only used when you request a billing address with `billingAddress`.
+- Respond within 30 seconds. If `updatePaymentData` throws an error or returns an invalid update, the payment sheet
+  shows the message "The payment could not be completed. Please try again." and nothing changes. The error is not
+  delivered to the `paymentError` event. It is logged to the console and rethrown asynchronously so it reaches your
+  global error handler.
+
+The [GooglePayPaymentResult](#googlepaypaymentresult) contains the `total` of your last successful update and the
+`shippingOptionId` of the shipping option the customer selected.
+
+### Using the mounted Google Pay component
+
+Once `.mount()` resolves, it provides a `GooglePayInstance` object, which offers the following method:
+
+| Methods     | Description                                 |
+| ----------- | ------------------------------------------- |
+| `unmount()` | Removes the Google Pay button from the DOM. |
+
+> You can only call the `unmount()` method once. Subsequent calls will trigger a `ConfigurationError`. If the payment
+> sheet is open when you call `unmount()`, its outcome is not delivered to your event handlers. To restart the flow,
+> initialise a new checkout via `sdk.googlePay(paymentContext)`.
+
+### Google Pay error handling
+
+All errors raised by the Google Pay component are instances of `SdkError`. These are categorised as follows:
+
+- `ConfigurationError`: Indicates that the component is misconfigured or being used improperly. Common causes include:
+    - No configuration was provided.
+    - The configuration is not valid (for example, a missing `pspid`, a lower-case country code, a value that is not
+      supported or a missing `googleMerchantId` for the `PRODUCTION` environment).
+    - The `paymentContext` contains an invalid amount or currency code, or a currency with more than two decimals.
+    - Calling a method during an invalid lifecycle stage (e.g., calling `.config()` after `.mount()` has started or
+      calling `unmount()` twice).
+- `InvalidArgumentError`: Indicates that the `containerId` does not exist in the DOM.
+- `GooglePayError`: Covers every case where Google Pay cannot be used, and the errors returned by Google Pay. Read
+  `error.reason` to tell them apart:
+    - `NOT_AVAILABLE`: Google Pay is not enabled for your session, or your customer cannot use it. Hide the Google Pay
+      button.
+    - `LIBRARY_LOAD_FAILED`, `LIBRARY_LOAD_TIMEOUT` or `LIBRARY_UNAVAILABLE`: The Google Pay script could not be
+      loaded or does not offer the Google Pay API, for example because the customer is offline or blocks it, or your
+      Content Security Policy does not allow it. Hide the Google Pay button. These values are in
+      `GooglePayErrorReason`.
+    - Any other reason is the error code of Google, for example `DEVELOPER_ERROR`. It points to a problem in your
+      integration, such as a wrong `googleMerchantId`.
+
+    The original error is in `error.cause` when there is one.
+
+> The customer closing the payment sheet is not an error and fires the `paymentCancel` event.
+
+Errors that occur while mounting are delivered only as a failed `.mount()` call. The `paymentError` event receives only
+errors that occur during the payment.
 
 ## Testing
 

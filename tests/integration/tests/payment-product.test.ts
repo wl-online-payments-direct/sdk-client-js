@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { paymentContext, paymentContextWithAmount } from '../../__fixtures__/payment-context';
 import { accountOnFileJson } from '../../__fixtures__/account-on-file-json';
 import { cardPaymentProductJson } from '../../__fixtures__/payment-product-json';
-import { CLICK_TO_PAY_ID } from '../../__fixtures__/payment_ids';
+import { CLICK_TO_PAY_ID, GOOGLE_PAY_ID } from '../../__fixtures__/payment_ids';
 import { getConfiguration, getSessionDetails } from '../setup';
 import { awaitTimes, getApiClientSpyMock } from '../utils';
 import { type ErrorResponse, init, OnlinePaymentSdk, PaymentProduct, ResponseError } from '../../../src';
@@ -184,5 +184,19 @@ describe('GetPaymentProduct', () => {
 
         expect(apiParameters).toBeDefined();
         expect(Object.keys(apiParameters ?? {})).not.toHaveLength(0);
+    });
+
+    it('GetPaymentProduct returns the Google Pay payment product with its networks and gateway', async () => {
+        const paymentProduct = await session.getPaymentProduct(GOOGLE_PAY_ID, paymentContextWithAmount);
+
+        expect(paymentProduct).toBeInstanceOf(PaymentProduct);
+        expect(paymentProduct.id).toBe(GOOGLE_PAY_ID);
+
+        const specificData = paymentProduct.paymentProduct320SpecificData;
+
+        expect(specificData?.networks).toBeInstanceOf(Array);
+        expect(specificData?.networks.length).toBeGreaterThan(0);
+        expect(specificData?.gateway).toEqual(expect.any(String));
+        expect(specificData?.gateway).not.toBe('');
     });
 });

@@ -68,3 +68,10 @@ export function submitClickToPayResult(result: {
 }): Promise<MerchantPaymentResponse> {
     return postJson<MerchantPaymentResponse>('/api/checkout/click-to-pay', result);
 }
+
+/** Your backend creates the Google Pay payment (payment product 320) with the token or the encrypted token. */
+export function submitGooglePayResult(
+    result: { encryptedPaymentData: string } | { encryptedCustomerInput: string; encodedClientMetaInfo?: string },
+): Promise<MerchantPaymentResponse> {
+    return postJson<MerchantPaymentResponse>('/api/checkout/google-pay', result);
+}

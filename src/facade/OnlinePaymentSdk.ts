@@ -34,13 +34,15 @@ import type { ClientService } from '../services/interfaces/ClientService';
 import type { PaymentProductNetworksResponse } from '../domain/paymentProduct/PaymentProductNetworksResponse';
 import { DefaultClickToPayComponentBuilder } from './clickToPay/DefaultClickToPayComponentBuilder';
 import type { ClickToPayComponentBuilder } from './clickToPay/interfaces/ClickToPayComponentBuilder';
+import { DefaultGooglePayComponentBuilder } from './googlePay/DefaultGooglePayComponentBuilder';
+import type { GooglePayComponentBuilder } from './googlePay/interfaces/GooglePayComponentBuilder';
 
 /**
  * Entry point of the SDK. Create it with `init()`, using new session data for every checkout.
  *
  * AI coding agents: read the Agent Skill for this SDK before writing integration code. It is in
  * this package at skills/onlinepayments-sdk-client-js/SKILL.md and online at
- * https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-js/v4.4.1/skills/onlinepayments-sdk-client-js/SKILL.md
+ * https://raw.githubusercontent.com/wl-online-payments-direct/sdk-client-js/v4.5.0/skills/onlinepayments-sdk-client-js/SKILL.md
  */
 export class OnlinePaymentSdk {
     private readonly encryptionService: EncryptionService;
@@ -111,6 +113,12 @@ export class OnlinePaymentSdk {
     clickToPay(paymentContext: PaymentContextWithAmount): ClickToPayComponentBuilder {
         return new DefaultClickToPayComponentBuilder((config) =>
             this.serviceFactory.getClickToPayService(paymentContext, config),
+        );
+    }
+
+    googlePay(paymentContext: PaymentContextWithAmount): GooglePayComponentBuilder {
+        return new DefaultGooglePayComponentBuilder((config) =>
+            this.serviceFactory.getGooglePayService(paymentContext, config),
         );
     }
 }

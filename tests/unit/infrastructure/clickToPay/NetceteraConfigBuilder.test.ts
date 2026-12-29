@@ -103,6 +103,23 @@ describe('buildNetceteraConfig — Mastercard', () => {
         expect(config.mastercard?.dpaTransactionOptions.transactionAmount?.transactionAmount).toBe(25.5);
     });
 
+    it.each([
+        ['JPY', 0, 1057, 1057],
+        ['HUF', 2, 1057, 10.57],
+        ['BHD', 3, 1057, 1.057],
+        ['CLF', 4, 105700, 10.57],
+    ])('converts the amount of %s with %i decimals for Mastercard', (currencyCode, _decimals, amount, expected) => {
+        const specificData = new PaymentProduct5002SpecificData({ mastercard: mastercardData });
+
+        const config = buildNetceteraConfig(
+            specificData,
+            { countryCode: 'NL', amountOfMoney: { amount, currencyCode } },
+            { locale: 'nl_NL', mastercard: {} },
+        );
+
+        expect(config.mastercard?.dpaTransactionOptions.transactionAmount?.transactionAmount).toBe(expected);
+    });
+
     it('sets dpaLocale from config.locale', () => {
         const specificData = new PaymentProduct5002SpecificData({ mastercard: mastercardData });
 
@@ -268,6 +285,23 @@ describe('buildNetceteraConfig — Visa', () => {
             transactionAmount: '10.00',
             transactionCurrencyCode: 'EUR',
         });
+    });
+
+    it.each([
+        ['JPY', 0, 1057, '1057'],
+        ['HUF', 2, 1057, '10.57'],
+        ['BHD', 3, 1057, '1.057'],
+        ['CLF', 4, 105700, '10.5700'],
+    ])('sets the amount of %s with %i decimals for Visa', (currencyCode, _decimals, amount, expected) => {
+        const specificData = new PaymentProduct5002SpecificData({ visa: visaData });
+
+        const config = buildNetceteraConfig(
+            specificData,
+            { countryCode: 'NL', amountOfMoney: { amount, currencyCode } },
+            { locale: 'nl_NL', visa: {} },
+        );
+
+        expect(config.visa?.dpaTransactionOptions?.transactionAmount?.transactionAmount).toBe(expected);
     });
 
     it('defaults visa dpaLocale from config.locale', () => {

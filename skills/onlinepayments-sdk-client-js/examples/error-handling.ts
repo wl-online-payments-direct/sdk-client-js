@@ -3,6 +3,7 @@ import {
     CommunicationError,
     ConfigurationError,
     EncryptionError,
+    GooglePayError,
     InvalidArgumentError,
     ResponseError,
     type ErrorResponse,
@@ -13,7 +14,7 @@ export type ErrorAction =
     | 'show-validation-errors' // the customer can fix the input
     | 'retry' // a network problem; the same call can be tried again
     | 'restart-checkout' // get new session data from your backend and initialise the SDK again
-    | 'offer-other-method' // Click to Pay failed; offer card entry
+    | 'offer-other-method' // Click to Pay or Google Pay failed; offer another payment method
     | 'integration-error'; // a bug in the integration; fix the code
 
 export function classifySdkError(error: unknown): ErrorAction {
@@ -39,8 +40,11 @@ export function classifySdkError(error: unknown): ErrorAction {
     if (error instanceof ClickToPayError) {
         return 'offer-other-method';
     }
+    if (error instanceof GooglePayError) {
+        return 'offer-other-method';
+    }
     if (error instanceof ConfigurationError) {
-        // Wrong session data or SDK setup, or a Click to Pay method used at the wrong time.
+        // Wrong session data or SDK setup, or a Click to Pay or Google Pay method used at the wrong time.
         return 'integration-error';
     }
     throw error;

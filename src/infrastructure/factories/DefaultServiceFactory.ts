@@ -20,12 +20,21 @@ import type { PaymentProductService } from '../../services/interfaces/PaymentPro
 import type { EncryptionService } from '../../services/interfaces/EncryptionService';
 import type { ClientService } from '../../services/interfaces/ClientService';
 import type { ClickToPayService } from '../../services/interfaces/ClickToPayService';
+import type { GooglePayService } from '../../services/interfaces/GooglePayService';
 import { DefaultEncryptionService } from '../../services/DefaultEncryptionService';
 import { DefaultClientService } from '../../services/DefaultClientService';
 import { DefaultPaymentProductService } from '../../services/DefaultPaymentProductService';
 import { NetceteraClickToPayService } from '../clickToPay/NetceteraClickToPayService';
-import type { ClickToPayConfig, PaymentContextWithAmount, SdkConfiguration, SessionData } from '../../domain';
-import { ConfigurationError } from '../../domain';
+import { DefaultGooglePayService } from '../googlePay/DefaultGooglePayService';
+import type {
+    ClickToPayConfig,
+    GooglePayConfig,
+    PaymentContextWithAmount,
+    PaymentProduct320SpecificData,
+    SdkConfiguration,
+    SessionData,
+} from '../../domain';
+import { ConfigurationError, GooglePayError, GooglePayErrorReason, ResponseError } from '../../domain';
 
 export interface ServiceFactoryProps {
     sessionData: SessionData;
@@ -34,6 +43,7 @@ export interface ServiceFactoryProps {
     encryptionService?: EncryptionService;
     clientService?: ClientService;
     clickToPayService?: ClickToPayService;
+    googlePayService?: GooglePayService;
     apiClient?: ApiClient;
     paymentProductFactory?: PaymentProductFactory;
 }
@@ -46,6 +56,7 @@ export class DefaultServiceFactory implements ServiceFactory {
     private readonly clientService: ClientService;
     private readonly cacheManager: CacheManager;
     private readonly clickToPayService?: ClickToPayService;
+    private readonly googlePayService?: GooglePayService;
 
     constructor(props: ServiceFactoryProps) {
         this.apiClient =
@@ -76,6 +87,7 @@ export class DefaultServiceFactory implements ServiceFactory {
             new DefaultPaymentProductService(this.getCacheManager(), this.apiClient, this.paymentProductFactory);
 
         this.clickToPayService = props.clickToPayService;
+        this.googlePayService = props.googlePayService;
     }
 
     getEncryptionService(): EncryptionService {
@@ -110,5 +122,43 @@ export class DefaultServiceFactory implements ServiceFactory {
         }
 
         return new NetceteraClickToPayService(specificData, context, config ?? {});
+    }
+
+    async getGooglePayService(context: PaymentContextWithAmount, config: GooglePayConfig): Promise<GooglePayService> {
+        if (this.googlePayService) {
+            return this.googlePayService;
+        }
+
+        const specificData = await this.getGooglePaySpecificData(context);
+
+        return new DefaultGooglePayService(specificData, context, config);
+    }
+
+    private async getGooglePaySpecificData(context: PaymentContextWithAmount): Promise<PaymentProduct320SpecificData> {
+        let specificData: PaymentProduct320SpecificData | undefined;
+
+        try {
+            const product = await this.paymentProductService.getPaymentProduct(320, context);
+
+            specificData = product.paymentProduct320SpecificData;
+        } catch (error) {
+            if (error instanceof ResponseError && error.httpStatusCode === 404) {
+                throw new GooglePayError(
+                    'Google Pay is not available for this session.',
+                    { reason: GooglePayErrorReason.NOT_AVAILABLE },
+                    { cause: error },
+                );
+            }
+
+            throw error;
+        }
+
+        if (!specificData) {
+            throw new GooglePayError('Google Pay is not available for this session.', {
+                reason: GooglePayErrorReason.NOT_AVAILABLE,
+            });
+        }
+
+        return specificData;
     }
 }

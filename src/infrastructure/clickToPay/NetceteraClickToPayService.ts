@@ -41,7 +41,7 @@ import {
     mapNetceteraError,
     mapPaymentResult,
 } from './NetceteraEventMapper';
-import { formatNetceteraTransactionAmount } from './NetceteraAmountFormatter';
+import { formatAmountInMajorUnits } from '../utils/AmountFormatter';
 import { Util } from '../utils/Util';
 import { TypedEventHandlers } from '../utils/TypedEventHandlers';
 
@@ -194,7 +194,7 @@ export class NetceteraClickToPayService implements ClickToPayService {
 
         const { amount, currencyCode } = this.context.amountOfMoney;
 
-        element.transactionamount = { amount: formatNetceteraTransactionAmount(amount, currencyCode), currencyCode };
+        element.transactionamount = { amount: formatAmountInMajorUnits(amount, currencyCode), currencyCode };
 
         if (this.config.uiCustomizations) {
             element.uicustomizations = this.config.uiCustomizations;

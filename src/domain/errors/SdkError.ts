@@ -19,6 +19,7 @@ export enum SdkErrorType {
     CLIENT_ERROR = 'CLIENT_ERROR',
     ENCRYPTION_ERROR = 'ENCRYPTION_ERROR',
     CLICK_TO_PAY_ERROR = 'CLICK_TO_PAY_ERROR',
+    GOOGLE_PAY_ERROR = 'GOOGLE_PAY_ERROR',
 }
 
 export type SdkErrorMetadata = Record<string, unknown> | ErrorResponse;
@@ -27,8 +28,8 @@ export abstract class SdkError extends Error {
     readonly code: SdkErrorType;
     readonly metadata?: SdkErrorMetadata;
 
-    protected constructor(message: string, code: SdkErrorType, metadata?: SdkErrorMetadata) {
-        super(message);
+    protected constructor(message: string, code: SdkErrorType, metadata?: SdkErrorMetadata, options?: ErrorOptions) {
+        super(message, options);
 
         this.name = code;
         this.code = code;

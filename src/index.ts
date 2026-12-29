@@ -15,8 +15,11 @@ import type { SdkConfiguration, SessionData } from './domain';
 
 export * from './domain';
 export * from './facade/OnlinePaymentSdk';
+export * from './facade/interfaces/ComponentBuilder';
 export * from './facade/clickToPay/interfaces/ClickToPayInstance';
 export * from './facade/clickToPay/interfaces/ClickToPayComponentBuilder';
+export * from './facade/googlePay/interfaces/GooglePayInstance';
+export * from './facade/googlePay/interfaces/GooglePayComponentBuilder';
 
 /**
  * Initializes the SDK with the provided data.

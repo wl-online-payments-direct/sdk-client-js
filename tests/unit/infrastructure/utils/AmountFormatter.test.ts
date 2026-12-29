@@ -11,53 +11,56 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { formatNetceteraTransactionAmount } from '../../../../src/infrastructure/clickToPay/NetceteraAmountFormatter';
+import { formatAmountInMajorUnits } from '../../../../src/infrastructure/utils/AmountFormatter';
 import { ConfigurationError } from '../../../../src';
 
-describe('formatNetceteraTransactionAmount', () => {
+describe('formatAmountInMajorUnits', () => {
     it('should format a zero-decimal currency (JPY) without a decimal point', () => {
-        expect(formatNetceteraTransactionAmount(1000, 'JPY')).toBe('1000');
+        expect(formatAmountInMajorUnits(1000, 'JPY')).toBe('1000');
     });
 
     it('should format a two-decimal currency (EUR)', () => {
-        expect(formatNetceteraTransactionAmount(1000, 'EUR')).toBe('10.00');
+        expect(formatAmountInMajorUnits(1000, 'EUR')).toBe('10.00');
     });
 
     it('should format a two-decimal currency with fractional cents (USD)', () => {
-        expect(formatNetceteraTransactionAmount(2550, 'USD')).toBe('25.50');
+        expect(formatAmountInMajorUnits(2550, 'USD')).toBe('25.50');
     });
 
     it('should format a three-decimal currency (BHD)', () => {
-        expect(formatNetceteraTransactionAmount(1000, 'BHD')).toBe('1.000');
+        expect(formatAmountInMajorUnits(1000, 'BHD')).toBe('1.000');
     });
 
     it('should zero-pad an amount smaller than the currency exponent', () => {
-        expect(formatNetceteraTransactionAmount(5, 'EUR')).toBe('0.05');
+        expect(formatAmountInMajorUnits(5, 'EUR')).toBe('0.05');
     });
 
     it('should format a zero amount', () => {
-        expect(formatNetceteraTransactionAmount(0, 'EUR')).toBe('0.00');
-        expect(formatNetceteraTransactionAmount(0, 'JPY')).toBe('0');
+        expect(formatAmountInMajorUnits(0, 'EUR')).toBe('0.00');
+        expect(formatAmountInMajorUnits(0, 'JPY')).toBe('0');
     });
 
     it('should throw ConfigurationError for a negative amount', () => {
-        const call = () => formatNetceteraTransactionAmount(-1, 'EUR');
+        const call = () => formatAmountInMajorUnits(-1, 'EUR');
 
         expect(call).toThrow(ConfigurationError);
         expect(call).toThrow('Transaction amount must be a non-negative integer.');
     });
 
     it('should throw ConfigurationError for a non-integer amount', () => {
-        const call = () => formatNetceteraTransactionAmount(10.5, 'EUR');
+        const call = () => formatAmountInMajorUnits(10.5, 'EUR');
 
         expect(call).toThrow(ConfigurationError);
         expect(call).toThrow('Transaction amount must be a non-negative integer.');
     });
 
-    it('should throw ConfigurationError for an unsupported currency code', () => {
-        const call = () => formatNetceteraTransactionAmount(1000, 'NOT_A_CURRENCY');
+    it.each(['NOT_A_CURRENCY', 'jpy'])(
+        'should throw ConfigurationError for the malformed currency code %s',
+        (currencyCode) => {
+            const call = () => formatAmountInMajorUnits(1000, currencyCode);
 
-        expect(call).toThrow(ConfigurationError);
-        expect(call).toThrow('Malformed currency code: NOT_A_CURRENCY.');
-    });
+            expect(call).toThrow(ConfigurationError);
+            expect(call).toThrow(`Malformed currency code: ${currencyCode}.`);
+        },
+    );
 });

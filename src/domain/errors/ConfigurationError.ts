@@ -13,7 +13,7 @@
 import { SdkError, type SdkErrorMetadata, SdkErrorType } from './SdkError';
 
 export class ConfigurationError extends SdkError {
-    constructor(message: string, metadata?: SdkErrorMetadata) {
-        super(message, SdkErrorType.CONFIGURATION_ERROR, metadata);
+    constructor(message: string, metadata?: SdkErrorMetadata, options?: ErrorOptions) {
+        super(message, SdkErrorType.CONFIGURATION_ERROR, metadata, options);
     }
 }

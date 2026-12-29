@@ -18,7 +18,7 @@ import {
     type PaymentProduct5002SpecificData,
 } from '../../domain';
 import type { NetceteraConfig } from './NetceteraTypes';
-import { formatNetceteraTransactionAmount } from './NetceteraAmountFormatter';
+import { formatAmountInMajorUnits } from '../utils/AmountFormatter';
 
 export function buildNetceteraConfig(
     specificData: PaymentProduct5002SpecificData,
@@ -31,7 +31,7 @@ export function buildNetceteraConfig(
         .filter(([, credentials]) => credentials)
         .map(([scheme]) => scheme);
     const { amount, currencyCode } = context.amountOfMoney;
-    const transactionAmount = formatNetceteraTransactionAmount(amount, currencyCode);
+    const transactionAmount = formatAmountInMajorUnits(amount, currencyCode);
 
     if (config.locale && !(CLICK_TO_PAY_LOCALES as readonly string[]).includes(config.locale)) {
         throw new ConfigurationError(`Unsupported Click to Pay locale "${config.locale}".`);

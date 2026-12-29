@@ -17,6 +17,8 @@ import type { EncryptionService } from '../../../src/services/interfaces/Encrypt
 import type { PaymentProductService } from '../../../src/services/interfaces/PaymentProductService';
 import type { ClientService } from '../../../src/services/interfaces/ClientService';
 import {
+    ConfigurationError,
+    type GooglePayConfig,
     init,
     type PaymentContext,
     type PaymentContextWithAmount,
@@ -24,9 +26,11 @@ import {
     type SessionData,
 } from '../../../src';
 import { DefaultClickToPayComponentBuilder } from '../../../src/facade/clickToPay/DefaultClickToPayComponentBuilder';
+import { DefaultGooglePayComponentBuilder } from '../../../src/facade/googlePay/DefaultGooglePayComponentBuilder';
 import { DefaultServiceFactory } from '../../../src/infrastructure/factories/DefaultServiceFactory';
 import * as SessionDataNormalizerModule from '../../../src/facade/SessionDataNormalizer';
 import type { ClickToPayService } from '../../../src/services/interfaces/ClickToPayService';
+import type { GooglePayService } from '../../../src/services/interfaces/GooglePayService';
 
 describe('OnlinePaymentSdk', () => {
     let sessionData: SessionData;
@@ -391,6 +395,58 @@ describe('OnlinePaymentSdk', () => {
             const component = sdk.clickToPay(context);
 
             await expect(component.mount('c2p-container')).rejects.toBe(error);
+        });
+    });
+
+    describe('googlePay', () => {
+        const config: GooglePayConfig = { pspid: 'TestPSPID', merchantName: 'Test Merchant' };
+
+        const createContext = (): PaymentContextWithAmount => ({
+            countryCode: 'NL',
+            amountOfMoney: { amount: 1000, currencyCode: 'EUR' },
+        });
+
+        const createMockGooglePayService = (): GooglePayService => ({
+            on: vi.fn().mockReturnThis(),
+            mount: vi.fn().mockResolvedValue(undefined),
+            unmount: vi.fn(),
+        });
+
+        beforeEach(() => {
+            vi.mocked(mockServiceFactory).getGooglePayService = vi.fn();
+        });
+
+        it('should return a DefaultGooglePayComponentBuilder synchronously without calling the service factory', () => {
+            const component = sdk.googlePay(createContext());
+
+            expect(component).toBeInstanceOf(DefaultGooglePayComponentBuilder);
+            expect(mockServiceFactory.getGooglePayService).not.toHaveBeenCalled();
+        });
+
+        it('should delegate to the service factory with the given context and config on mount', async () => {
+            document.body.innerHTML = '<div id="google-pay-container"></div>';
+            const context = createContext();
+            const mockGooglePayService = createMockGooglePayService();
+
+            vi.mocked(mockServiceFactory.getGooglePayService).mockResolvedValue(mockGooglePayService);
+
+            const component = sdk.googlePay(context).config(config);
+
+            await component.mount('google-pay-container');
+
+            expect(mockServiceFactory.getGooglePayService).toHaveBeenCalledWith(context, config);
+            expect(mockGooglePayService.mount).toHaveBeenCalledWith(document.getElementById('google-pay-container'));
+        });
+
+        it('should propagate rejection from the service factory through mount', async () => {
+            document.body.innerHTML = '<div id="google-pay-container"></div>';
+            const error = new ConfigurationError('Google Pay is not available for this session.');
+
+            vi.mocked(mockServiceFactory.getGooglePayService).mockRejectedValue(error);
+
+            const component = sdk.googlePay(createContext()).config(config);
+
+            await expect(component.mount('google-pay-container')).rejects.toBe(error);
         });
     });
 });

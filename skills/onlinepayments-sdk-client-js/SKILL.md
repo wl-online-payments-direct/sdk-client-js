@@ -1,6 +1,6 @@
 ---
 name: onlinepayments-sdk-client-js
-description: Build browser checkouts with the Online Payments JavaScript client SDK (npm package onlinepayments-sdk-client-js). Use when code initialises the SDK from client session data, lists payment products or stored cards (accounts on file), renders payment product fields, detects the card brand (IIN details), validates or masks card input, encrypts a payment or token request, handles the redirect after payment creation, shows a surcharge or currency conversion offer, or integrates Click to Pay.
+description: Build browser checkouts with the Online Payments JavaScript client SDK (npm package onlinepayments-sdk-client-js). Use when code initialises the SDK from client session data, lists payment products or stored cards (accounts on file), renders payment product fields, detects the card brand (IIN details), validates or masks card input, encrypts a payment or token request, handles the redirect after payment creation, shows a surcharge or currency conversion offer, or integrates Click to Pay or Google Pay.
 ---
 
 # Online Payments JavaScript client SDK
@@ -48,7 +48,6 @@ Follow all of these in every integration:
    do not build or change it.
 8. This SDK has no logging option. Do not log form values, `PaymentRequest` values or SDK request
    bodies to the console, analytics or error trackers. Log only error ids and codes.
-
 ## Checkout steps
 
 1. Get new session data from your backend and call `init()`.
@@ -64,5 +63,5 @@ Follow all of these in every integration:
    and `acceptedByUser` when a currency conversion offer was shown.
 9. Handle the backend's response: redirect or show the result.
 
-Click to Pay and card tokenization are separate flows, described in
+Click to Pay, Google Pay and card tokenization are separate flows, described in
 [references/flows.md](references/flows.md).

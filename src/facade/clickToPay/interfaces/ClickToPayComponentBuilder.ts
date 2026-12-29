@@ -11,12 +11,11 @@
  */
 
 import type { ClickToPayInstance } from './ClickToPayInstance';
-import type { ClickToPayConfig, ClickToPayEvent, ClickToPayEventHandlers } from '../../../domain';
+import type { ClickToPayConfig, ClickToPayEventHandlers } from '../../../domain';
+import type { ComponentBuilder } from '../../interfaces/ComponentBuilder';
 
-export interface ClickToPayComponentBuilder {
-    config(config: ClickToPayConfig): this;
-
-    on<E extends ClickToPayEvent>(event: E, handler: ClickToPayEventHandlers[E]): this;
-
-    mount(containerId: string): Promise<ClickToPayInstance>;
-}
+export type ClickToPayComponentBuilder = ComponentBuilder<
+    ClickToPayConfig,
+    ClickToPayEventHandlers,
+    ClickToPayInstance
+>;

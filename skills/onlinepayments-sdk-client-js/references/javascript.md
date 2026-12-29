@@ -41,6 +41,7 @@ SDK caches payment products, IIN details and the public key for the lifetime of 
 | `encryptPaymentRequest(paymentRequest)` | Gets the public key, then encrypts locally | `EncryptedRequest` |
 | `encryptTokenRequest(tokenRequest)` | Gets the public key, then encrypts locally | `EncryptedRequest` |
 | `clickToPay(paymentContext)` | Loads Click to Pay on `mount()` | `ClickToPayComponentBuilder` |
+| `googlePay(paymentContext)` | Loads Google Pay on `mount()` | `GooglePayComponentBuilder` |
 | `getPublicKey()` | Get public key | Used internally by the encrypt methods; do not use it to encrypt yourself |
 
 `cardOrToken` is either `{ partialCreditCardNumber, paymentProductId }` or the token (account on
@@ -61,7 +62,8 @@ file id) as a string.
 
 The examples call your own backend through the functions in `examples/merchant-backend.ts`. The
 paths and response shapes are placeholders; the SDK does not call them. The same file also has
-`submitEncryptedToken` (tokenization) and `submitClickToPayResult` (Click to Pay).
+`submitEncryptedToken` (tokenization), `submitClickToPayResult` (Click to Pay) and
+`submitGooglePayResult` (Google Pay).
 
 <!-- region: merchant-backend -->
 ```ts

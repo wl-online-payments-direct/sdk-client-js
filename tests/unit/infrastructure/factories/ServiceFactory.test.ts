@@ -30,11 +30,18 @@ import * as DefaultApiClientModule from '../../../../src/infrastructure/DefaultA
 import * as DefaultPaymentProductFactoryModule from '../../../../src/infrastructure/factories/DefaultPaymentProductFactory';
 import { NetceteraClickToPayService } from '../../../../src/infrastructure/clickToPay/NetceteraClickToPayService';
 import type { ClickToPayService } from '../../../../src/services/interfaces/ClickToPayService';
+import { DefaultGooglePayService } from '../../../../src/infrastructure/googlePay/DefaultGooglePayService';
+import type { GooglePayService } from '../../../../src/services/interfaces/GooglePayService';
 import {
     ConfigurationError,
+    type GooglePayConfig,
+    GooglePayError,
+    GooglePayErrorReason,
     type PaymentContextWithAmount,
     PaymentProduct,
+    PaymentProduct320SpecificData,
     PaymentProduct5002SpecificData,
+    ResponseError,
 } from '../../../../src';
 
 afterEach(() => {
@@ -241,5 +248,95 @@ describe('getClickToPayService', () => {
         const factory = new DefaultServiceFactory({ sessionData, paymentProductService: mockProductService });
 
         await expect(factory.getClickToPayService(context)).rejects.toBeInstanceOf(ConfigurationError);
+    });
+});
+
+// ─── getGooglePayService ──────────────────────────────────────────────────────
+
+describe('getGooglePayService', () => {
+    const context: PaymentContextWithAmount = {
+        countryCode: 'NL',
+        amountOfMoney: { amount: 1000, currencyCode: 'EUR' },
+    };
+    const config: GooglePayConfig = { pspid: 'TestPSPID', merchantName: 'Test Merchant' };
+
+    it('returns injected GooglePayService when provided in constructor', async () => {
+        const mockGooglePayService = mock<GooglePayService>();
+        const factory = new DefaultServiceFactory({ sessionData, googlePayService: mockGooglePayService });
+
+        const result = await factory.getGooglePayService(context, config);
+
+        expect(result).toBe(mockGooglePayService);
+    });
+
+    it('fetches product 320 from PaymentProductService', async () => {
+        const mockProductService = mock<PaymentProductService>();
+        const mockProduct = mock<PaymentProduct>();
+
+        (mockProduct as any).paymentProduct320SpecificData = new PaymentProduct320SpecificData(['VISA'], 'gateway');
+        mockProductService.getPaymentProduct.mockResolvedValue(mockProduct);
+
+        const factory = new DefaultServiceFactory({ sessionData, paymentProductService: mockProductService });
+
+        await factory.getGooglePayService(context, config);
+
+        expect(mockProductService.getPaymentProduct).toHaveBeenCalledWith(320, context);
+    });
+
+    it('returns a DefaultGooglePayService when product 320 has specificData', async () => {
+        const mockProductService = mock<PaymentProductService>();
+        const mockProduct = mock<PaymentProduct>();
+
+        (mockProduct as any).paymentProduct320SpecificData = new PaymentProduct320SpecificData(['VISA'], 'gateway');
+        mockProductService.getPaymentProduct.mockResolvedValue(mockProduct);
+
+        const factory = new DefaultServiceFactory({ sessionData, paymentProductService: mockProductService });
+
+        const result = await factory.getGooglePayService(context, config);
+
+        expect(result).toBeInstanceOf(DefaultGooglePayService);
+    });
+
+    it('throws GooglePayError NOT_AVAILABLE when product 320 has no specificData', async () => {
+        const mockProductService = mock<PaymentProductService>();
+        const mockProduct = mock<PaymentProduct>();
+
+        (mockProduct as any).paymentProduct320SpecificData = undefined;
+        mockProductService.getPaymentProduct.mockResolvedValue(mockProduct);
+
+        const factory = new DefaultServiceFactory({ sessionData, paymentProductService: mockProductService });
+
+        const call = factory.getGooglePayService(context, config);
+
+        await expect(call).rejects.toBeInstanceOf(GooglePayError);
+        await expect(call).rejects.toMatchObject({
+            message: 'Google Pay is not available for this session.',
+            reason: GooglePayErrorReason.NOT_AVAILABLE,
+        });
+    });
+
+    it('throws GooglePayError NOT_AVAILABLE with the cause when product 320 is not found', async () => {
+        const mockProductService = mock<PaymentProductService>();
+        const error = new ResponseError({ errorId: 'error-id', errors: [] }, 404, 'Payment product not found.');
+
+        mockProductService.getPaymentProduct.mockRejectedValue(error);
+
+        const factory = new DefaultServiceFactory({ sessionData, paymentProductService: mockProductService });
+
+        const call = factory.getGooglePayService(context, config);
+
+        await expect(call).rejects.toBeInstanceOf(GooglePayError);
+        await expect(call).rejects.toMatchObject({ reason: GooglePayErrorReason.NOT_AVAILABLE, cause: error });
+    });
+
+    it('passes another payment product error through unchanged', async () => {
+        const mockProductService = mock<PaymentProductService>();
+        const error = new ResponseError({ errorId: 'error-id', errors: [] }, 500, 'Server error.');
+
+        mockProductService.getPaymentProduct.mockRejectedValue(error);
+
+        const factory = new DefaultServiceFactory({ sessionData, paymentProductService: mockProductService });
+
+        await expect(factory.getGooglePayService(context, config)).rejects.toBe(error);
     });
 });

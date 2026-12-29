@@ -1,3 +1,41 @@
+# 4.5.0
+
+## Added
+
+- Added Google Pay support.
+- `OnlinePaymentSdk`: added `googlePay(paymentContext)`, which returns a `GooglePayComponentBuilder`:
+    - `config(googlePayConfig)` - sets the `GooglePayConfig` for the checkout (required)
+    - `on(event, handler)` - registers a handler for a `GooglePayEvent`: `paymentSuccess`, `paymentCancel`,
+      `paymentError`
+    - `mount(containerId)` - checks that Google Pay is available, renders the Google Pay button into the given
+      container and resolves a `GooglePayInstance`
+- `GooglePayInstance`:
+    - `unmount()` - removes the Google Pay button
+- `GooglePayConfig` accepts:
+    - `pspid`, `merchantName` and, for the `PRODUCTION` environment, `googleMerchantId`
+    - `environment` - `TEST` (default) or `PRODUCTION`
+    - `acquirerCountryCode`, `checkoutOption` and `cspNonce`
+    - `cards` - the card types and issuer countries you accept
+    - `button` - the appearance of the Google Pay button
+    - `emailRequired`, `shipping` and `billingAddress` - request customer data, returned on
+      `GooglePayPaymentResult`
+    - `displayItems`, `totalLabel` and `totalStatus` - the line items and the total shown in the payment sheet
+    - `authorizePayment` - accepts or declines the payment while the payment sheet is open
+    - `updatePaymentData` - updates the total, line items and shipping options while the payment sheet is open
+- Added `GooglePayConfig`, `GooglePayPaymentResult`, `GooglePayPaymentDataChange`, `GooglePayPaymentDataUpdate`,
+  `GooglePayAuthorizationResult`, and other supporting Google Pay types.
+- Added `GOOGLE_PAY_BUTTON_LOCALES`, the list of locales accepted by `GooglePayButtonOptions.locale`.
+- Added `GooglePayError`, thrown when Google Pay cannot be used and for errors returned by Google Pay. Its `reason`
+  tells the cases apart: a `GooglePayErrorReason` (`NOT_AVAILABLE`, `LIBRARY_LOAD_FAILED`, `LIBRARY_LOAD_TIMEOUT`,
+  `LIBRARY_UNAVAILABLE`) or the error code of Google. The original error is kept in `cause`.
+- Added `ComponentBuilder`, the builder interface shared by Click to Pay and Google Pay.
+
+## Changed
+
+- Changed Click to Pay to throw a `ConfigurationError` for amounts that are not safe integers instead
+  of sending them in an incorrect format.
+- Changed Click to Pay to throw a `ConfigurationError` for a currency code in lower-case letters, for example `eur`.
+
 # 4.4.1
 
 ## Changed
